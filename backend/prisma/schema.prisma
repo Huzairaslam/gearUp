@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CategoryStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum MechanicAvailabilityStatus {
+  AVAILABLE
+  UNAVAILABLE
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model Category {
+  id          String         @id @default(uuid())
+  name        String
+  description String?
+  status      CategoryStatus @default(ACTIVE)
+  parts       Part[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model Part {
+  id                String    @id @default(uuid())
+  categoryId        String
+  category          Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name              String
+  make              String
+  price             Decimal   @db.Decimal(12, 2)
+  availableUnits    Int       @default(0)
+  lowStockThreshold Int?
+  bookings          Booking[]
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([categoryId])
+  @@index([make])
+}
+
+model Service {
+  id                String    @id @default(uuid())
+  name              String
+  totalHours        Decimal   @db.Decimal(8, 2)
+  laborCharges      Decimal   @db.Decimal(12, 2)
+  mechanicsRequired Int
+  bookings          Booking[]
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+/// One row per weekday: dayOfWeek 0 = Sunday .. 6 = Saturday (JavaScript)
+model OperatingHours {
+  id         String   @id @default(uuid())
+  dayOfWeek  Int
+  openTime   String?
+  closeTime  String?
+  breakStart String?
+  breakEnd   String?
+  isClosed   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([dayOfWeek])
+}
+
+model MechanicSettings {
+  id                  String                     @id @default(uuid())
+  totalMechanicsCount Int                        @default(3)
+  availabilityStatus  MechanicAvailabilityStatus @default(AVAILABLE)
+  updatedAt           DateTime                   @updatedAt
+}
+
+model Booking {
+  id                 String        @id @default(uuid())
+  partId             String
+  part               Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  serviceId          String
+  service            Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  startAt            DateTime
+  endAt              DateTime
+  mechanicsAllocated Int
+  status             BookingStatus @default(CONFIRMED)
+  customerEmail      String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([startAt])
+  @@index([status])
+}
